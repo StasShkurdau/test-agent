@@ -6,11 +6,11 @@
  * Model = (messages, tools) -> ModelResponse. Здесь же видно реальный формат
  * "по проводам" (JSON) — наши типы блоков ровно ему и соответствуют.
  *
- * Компилируется ВМЕСТЕ с Harness.kt и FakeModel.kt (переиспользуем runAgent,
- * calculator, CALCULATOR_TOOL — никакого дублирования). Зависимости: HTTP-клиент
- * из JDK (java.net.http) + крошечная org.json (лежит в lib/, ./run.sh скачает).
+ * Переиспользует runAgent, calculator, CALCULATOR_TOOL из Harness.kt и FakeModel.kt —
+ * никакого дублирования. Зависимости: HTTP-клиент из JDK (java.net.http) + крошечная
+ * org.json (обычная Gradle-зависимость, см. build.gradle.kts).
  *
- * Нужно:  export ANTHROPIC_API_KEY=sk-ant-...   (без ключа скрипт вежливо пропустится)
+ * Нужно:  export ANTHROPIC_API_KEY=sk-ant-...   (без ключа пример вежливо пропустится)
  * Запуск: ./run.sh ex4
  */
 import java.net.URI
@@ -69,7 +69,7 @@ fun claudeModel(apiKey: String, modelId: String = "claude-opus-4-8", maxTokens: 
     }
 }
 
-fun main() {
+fun ex4() {
     val apiKey = System.getenv("ANTHROPIC_API_KEY")
     if (apiKey.isNullOrBlank()) {
         println("Нет ANTHROPIC_API_KEY в окружении — пропускаю реальный вызов.")
