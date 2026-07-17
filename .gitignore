@@ -1,0 +1,7 @@
+# артефакты Gradle и IDE
+.gradle/
+build/
+.idea/
+
+# секреты: здесь лежит API-ключ, в git ему нельзя
+local.properties

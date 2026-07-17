@@ -19,3 +19,9 @@ kotlin {
 application {
     mainClass = "MainKt"
 }
+
+// Пробрасываем stdin в программу: сценарий ex4 №4 (permissions: ASK)
+// спрашивает подтверждение y/n прямо в консоли.
+tasks.named<JavaExec>("run") {
+    standardInput = System.`in`
+}

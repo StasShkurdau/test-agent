@@ -1,77 +1,19 @@
 /*
- * Examples.kt — три офлайн-примера (без ключа к API), от простого к сложному.
- * Запускаются через  ./run.sh ex1 | ex2 | ex3   (или см. README.md).
+ * Ex3EdgeCases.kt — краевые случаи (edge cases) ядра: то, ради чего harness
+ * сложнее, чем кажется. Шесть характерных ситуаций (A–F) на scriptedModel
+ * (она задаёт ЛЮБОЙ ответ модели).
+ * Офлайн (без ключа к API). Запуск: ./run.sh ex3
  */
+package examples
 
-// ===========================================================================
-// Шаг 1. Самый голый harness: цикл + хранение истории. Инструментов ещё нет.
-//
-// Что важно увидеть:
-//   • Модель СТАТЕЛЕСНА — ничего не помнит между вызовами.
-//   • Память диалога живёт в harness, в списке messages.
-//   • Каждый ход harness присылает модели ВСЮ историю заново.
-// ===========================================================================
-fun ex1() {
-    // "Модель" просто отдаёт два заготовленных ответа по очереди.
-    // Оба со stopReason="end_turn" (по умолчанию) → цикл делает ровно одну итерацию.
-    val model = scriptedModel(listOf(
-        ModelResponse(listOf(TextBlock("Привет! Я модель, живущая внутри harness."))),
-        ModelResponse(listOf(TextBlock("Ты спрашивал, кто я. Я это 'помню' только потому, " +
-            "что harness прислал мне всю историю целиком."))),
-    ))
-
-    println("=== Ход 1 ===")
-    val messages = mutableListOf(Message("user", listOf(TextBlock("Привет, кто ты?"))))
-    runAgent(model, messages)
-
-    println("\n=== Ход 2 (тот же диалог) ===")
-    // Чтобы продолжить, harness просто ДОПИСЫВАЕТ сообщение пользователя и снова
-    // крутит цикл. Модель получит и старые сообщения тоже.
-    messages.add(Message("user", listOf(TextBlock("Что ты обо мне помнишь?"))))
-    runAgent(model, messages)
-
-    println("\n=== Вся история, которую хранит harness ===")
-    for (m in messages) {
-        val text = m.content.filterIsInstance<TextBlock>().joinToString(" ") { it.text }
-        println("  [${m.role}] $text")
-    }
-}
-
-// ===========================================================================
-// Шаг 2. Инструменты (tool use) — сердце любого агента.
-//
-// Модель НЕ умеет считать сама. Она умеет только СКАЗАТЬ "вызови calculator".
-// Реально выполняет инструмент — harness. Полный круг:
-//   1. Пользователь: "Сколько будет 23 * 19?"
-//   2. Модель  → tool_use: calculator(a=23, op='*', b=19)
-//   3. Harness → РЕАЛЬНО считает calculator(...) = 437
-//   4. Harness → возвращает модели ToolResultBlock "437"
-//   5. Модель  → end_turn, текст "Результат: 437"
-//
-// Цикл runAgent() тот же, что в шаге 1. Добавились tools (что модель ВИДИТ)
-// и toolFns (чем harness ВЫПОЛНЯЕТ).
-// ===========================================================================
-fun ex2() {
-    val model = ruleModel()
-    val tools = listOf(CALCULATOR_TOOL)              // описания-схемы: их видит модель
-    val toolFns = mapOf("calculator" to calculator)  // реализации: их выполняет harness
-
-    val messages = mutableListOf(Message("user", listOf(TextBlock("Сколько будет 23 * 19?"))))
-    runAgent(model, messages, tools, toolFns)
-
-    println("\n=== Внутренняя история (заметь блоки ToolUseBlock и ToolResultBlock) ===")
-    for (m in messages) println("  [${m.role}] ${m.content}")
-}
-
-// ===========================================================================
-// Шаг 3. Краевые случаи (edge cases) — то, ради чего harness сложнее, чем кажется.
-// Шесть характерных ситуаций на scriptedModel (она задаёт ЛЮБОЙ ответ модели).
-// ===========================================================================
-private fun scenario(title: String) {
-    println("\n" + "=".repeat(70))
-    println("КЕЙС: $title")
-    println("=".repeat(70))
-}
+import harness.HarnessConfig
+import harness.runAgent
+import llm.scriptedModel
+import model.Message
+import model.ModelResponse
+import model.TextBlock
+import model.ToolUseBlock
+import tools.calculator
 
 fun ex3() {
     val toolFns = mapOf("calculator" to calculator)
@@ -138,7 +80,9 @@ fun ex3() {
         )),
         mutableListOf(Message("user", listOf(TextBlock("зациклись")))),
         toolFns = toolFns,
-        maxIterations = 3,
+        // maxRepeatedCalls поднят, чтобы увидеть именно предохранитель по итерациям;
+        // «умный» детектор одинаковых вызовов показан отдельно в ex5, кейс I.
+        config = HarnessConfig(maxIterations = 3, maxRepeatedCalls = 99),
     )
 
     // F. Обрезанный ответ: модель упёрлась в лимит токенов (stopReason=max_tokens).

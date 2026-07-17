@@ -1,11 +1,18 @@
 /*
- * FakeModel.kt — игрушечные "модели" плюс инструмент для примеров.
+ * FakeModels.kt — игрушечные "модели" для примеров.
  *
  * Зачем фейковая модель? Чтобы увидеть механику harness БЕЗ ключа к API,
  * детерминированно и бесплатно. Форма ответов тут точно такая же, как у
  * настоящего Claude, поэтому один и тот же runAgent() работает и с ними,
- * и с реальным API (см. Ex4RealClaude.kt).
+ * и с реальным API (см. ClaudeModel.kt).
  */
+package llm
+
+import model.Model
+import model.ModelResponse
+import model.TextBlock
+import model.ToolResultBlock
+import model.ToolUseBlock
 
 // ---------------------------------------------------------------------------
 // Модель №1: scriptedModel — отдаёт заранее заданные ответы по порядку.
@@ -60,38 +67,3 @@ fun ruleModel(): Model {
         }
     }
 }
-
-// ---------------------------------------------------------------------------
-// Инструмент: калькулятор. Обычная функция (аргументы) -> строка.
-// Harness вызовет её как calculator(toolUse.input). Функция сама достаёт нужные
-// ключи из map и БРОСАЕТ исключение, если чего-то не хватает — это демонстрирует
-// краевые случаи "кривые аргументы" и "инструмент упал".
-// ---------------------------------------------------------------------------
-val calculator: ToolFn = { args ->
-    val a = (args["a"] ?: throw IllegalArgumentException("не хватает аргумента 'a'")) as Int
-    val op = (args["op"] ?: throw IllegalArgumentException("не хватает аргумента 'op'")) as String
-    val b = (args["b"] ?: throw IllegalArgumentException("не хватает аргумента 'b'")) as Int
-    val result: Any = when (op) {
-        "+" -> a + b
-        "-" -> a - b
-        "*" -> a * b
-        "/" -> if (b == 0) throw ArithmeticException("деление на ноль") else a.toDouble() / b
-        else -> throw IllegalArgumentException("неизвестная операция: $op")
-    }
-    result.toString()
-}
-
-/** Описание калькулятора для модели (JSON-схема, формат Anthropic API). */
-val CALCULATOR_TOOL = Tool(
-    name = "calculator",
-    description = "Вычисляет a op b, где op — один из + - * /.",
-    inputSchema = mapOf(
-        "type" to "object",
-        "properties" to mapOf(
-            "a" to mapOf("type" to "integer", "description" to "первое число"),
-            "op" to mapOf("type" to "string", "enum" to listOf("+", "-", "*", "/"), "description" to "операция"),
-            "b" to mapOf("type" to "integer", "description" to "второе число"),
-        ),
-        "required" to listOf("a", "op", "b"),
-    ),
-)
