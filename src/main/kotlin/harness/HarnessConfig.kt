@@ -8,5 +8,4 @@ data class HarnessConfig(
     val maxToolOutputChars: Int = 4_000,          // предохранитель №4: гигантский вывод не раздувает историю
     val maxHistoryMessages: Int = Int.MAX_VALUE,  // окно контекста: сколько сообщений видит модель
     val permissions: Permissions = Permissions(), // права: по умолчанию всё разрешено (для учебных примеров)
-    val verbose: Boolean = true,
 )

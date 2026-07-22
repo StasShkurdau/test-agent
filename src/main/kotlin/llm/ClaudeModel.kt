@@ -38,6 +38,10 @@ import model.ToolUseBlock
 import model.Usage
 import org.json.JSONArray
 import org.json.JSONObject
+import org.slf4j.LoggerFactory
+
+// Сетевые ретраи — это тревога, а не обычный ход: уровень warn (см. logback.xml).
+private val log = LoggerFactory.getLogger("llm.ClaudeModel")
 
 // --- Наши типы -> JSON (формат Anthropic API) ---
 private fun blockToJson(b: Block): JSONObject = when (b) {
@@ -102,7 +106,7 @@ private fun sendWithRetries(http: HttpClient, request: HttpRequest, maxRetries: 
         }
         if (attempt == maxRetries) throw RuntimeException("исчерпаны $maxRetries ретраев, последняя ошибка: $problem")
         val delay = retryAfterMs ?: (500L * (1L shl attempt) + Random.nextLong(250)) // backoff + jitter
-        println("  ⚠ $problem → ретрай ${attempt + 1}/$maxRetries через ${delay}мс")
+        log.warn("⚠ {} → ретрай {}/{} через {}мс", problem, attempt + 1, maxRetries, delay)
         Thread.sleep(delay)
     }
     error("unreachable")

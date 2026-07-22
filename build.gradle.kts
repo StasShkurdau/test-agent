@@ -10,6 +10,12 @@ repositories {
 dependencies {
     // крошечная библиотека для JSON — нужна только адаптеру к реальному Claude (ex4)
     implementation("org.json:json:20240303")
+
+    // логирование: slf4j — фасад (API), logback — реализация.
+    // Уровень и формат вывода настраиваются в src/main/resources/logback.xml —
+    // это и есть «конфиг приложения», которым регулируется вся диагностика harness.
+    implementation("org.slf4j:slf4j-api:2.0.16")
+    runtimeOnly("ch.qos.logback:logback-classic:1.5.18")
 }
 
 kotlin {

@@ -8,6 +8,11 @@ import java.util.concurrent.TimeoutException
 import model.ToolFn
 import model.ToolResultBlock
 import model.ToolUseBlock
+import org.slf4j.LoggerFactory
+
+// Уровень задаётся в logback.xml: info — обычный ход (запрос/результат инструмента),
+// warn — отказы прав, неизвестный инструмент, падение вызова.
+private val log = LoggerFactory.getLogger("harness.ToolDispatch")
 
 /** Пул для запуска инструментов: даёт возможность прервать повисший вызов по таймауту. */
 private val toolExecutor = Executors.newCachedThreadPool { r ->
@@ -20,18 +25,18 @@ private val toolExecutor = Executors.newCachedThreadPool { r ->
  * осмысленный результат (в т.ч. текст ошибки). Модель тогда исправляется сама.
  */
 fun dispatch(toolUse: ToolUseBlock, toolFns: Map<String, ToolFn>, config: HarnessConfig): ToolResultBlock {
-    if (config.verbose) println("  → модель просит инструмент: ${toolUse.name}(${toolUse.input})")
+    log.info("→ модель просит инструмент: {}({})", toolUse.name, toolUse.input)
 
     // Краевой случай J: ПРАВА проверяем раньше всего остального.
     when (config.permissions.decide(toolUse)) {
         Decision.DENY -> {
             val msg = "Ошибка: вызов '${toolUse.name}' запрещён политикой безопасности."
-            if (config.verbose) println("    ⛔ $msg")
+            log.warn("⛔ {}", msg)
             return ToolResultBlock(toolUse.id, msg, isError = true)
         }
         Decision.ASK -> if (!config.permissions.confirm(toolUse)) {
             val msg = "Пользователь отклонил вызов '${toolUse.name}'."
-            if (config.verbose) println("    ⛔ $msg")
+            log.warn("⛔ {}", msg)
             return ToolResultBlock(toolUse.id, msg, isError = true)
         }
         Decision.ALLOW -> Unit
@@ -41,7 +46,7 @@ fun dispatch(toolUse: ToolUseBlock, toolFns: Map<String, ToolFn>, config: Harnes
     val fn = toolFns[toolUse.name]
     if (fn == null) {
         val msg = "Ошибка: инструмент '${toolUse.name}' не зарегистрирован. Доступны: ${toolFns.keys}"
-        if (config.verbose) println("    ⚠  $msg")
+        log.warn("⚠  {}", msg)
         return ToolResultBlock(toolUse.id, msg, isError = true)
     }
 
@@ -64,15 +69,15 @@ fun dispatch(toolUse: ToolUseBlock, toolFns: Map<String, ToolFn>, config: Harnes
             raw.take(config.maxToolOutputChars) + "\n[… harness обрезал вывод: было ${raw.length} символов …]"
         } else raw
 
-        if (config.verbose) {
+        if (log.isInfoEnabled) {
             val firstLine = output.lineSequence().first()
-            println("    ✓ результат: $firstLine${if ('\n' in output) " …" else ""}")
+            log.info("✓ результат: {}{}", firstLine, if ('\n' in output) " …" else "")
         }
         ToolResultBlock(toolUse.id, output)
     } catch (e: Exception) {
         // Случаи B, C, G: НЕ роняем весь агент — отдаём ошибку модели как обычный результат.
         val msg = "Инструмент ${toolUse.name} упал: ${e::class.simpleName}: ${e.message}"
-        if (config.verbose) println("    ⚠  $msg")
+        log.warn("⚠  {}", msg)
         ToolResultBlock(toolUse.id, msg, isError = true)
     }
 }
